@@ -627,7 +627,7 @@ def render_model_training_tab(params):
         # 预测结果可视化 - 使用最佳模型
         if results['task_type'] == 'regression':
             st.subheader("📈 预测散点图 (最佳模型)")
-            best_model_name = results['best_model']
+            best_model_name = results['best_model_name']
             if best_model_name and best_model_name in results['results']:
                 result = results['results'][best_model_name]
                 if result is not None:
@@ -643,7 +643,7 @@ def render_model_training_tab(params):
                 st.warning("无法找到最佳模型的预测结果")
         else:
             st.subheader("🎯 混淆矩阵 (最佳模型)")
-            best_model_name = results['best_model']
+            best_model_name = results['best_model_name']
             if best_model_name and best_model_name in results['results']:
                 result = results['results'][best_model_name]
                 if result is not None:
@@ -674,7 +674,7 @@ def render_feature_importance_tab():
 
     if results['best_model'] is not None:
         # 获取最佳模型的实际模型对象
-        best_model_name = results['best_model']
+        best_model_name = results['best_model_name']
         if best_model_name in results['results'] and results['results'][best_model_name] is not None:
             actual_model = results['results'][best_model_name]['model']
             feature_names = list(results['X'].columns)
@@ -747,12 +747,21 @@ def render_future_prediction_tab(params):
     if st.button("🔮 生成未来预测", type="primary"):
         with st.spinner("正在生成未来预测..."):
             try:
+                # 获取训练时使用的特征配置
+                selected_features = None
+                try:
+                    from feature_library import feature_library
+                    selected_features = feature_library.get_training_features_list()
+                except ImportError:
+                    pass
+
                 prediction_results = predict_future_trend(
                     st.session_state.best_model,
                     st.session_state.processed_data,
                     historical_days=params['historical_days'],
                     prediction_days=pred_days,
-                    task_type=params['task_type']
+                    task_type=params['task_type'],
+                    selected_features=selected_features
                 )
 
                 if prediction_results:

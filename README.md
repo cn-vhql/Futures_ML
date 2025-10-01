@@ -116,6 +116,13 @@ ai-futures
 4. **访问应用**
 打开浏览器访问 `http://localhost:8501`
 
+![alt text](docs/image.png)
+![alt text](docs/image-1.png)
+![alt text](docs/image-2.png)
+![alt text](docs/image-3.png)
+![alt text](docs/image-4.png)
+![alt text](docs/image-5.png)
+
 ## 📖 使用指南
 
 ### 基础使用流程
@@ -252,8 +259,8 @@ ai-futures
 
 ## 📞 联系方式
 
-- **项目主页**: https://github.com/yourusername/ai_quick
-- **问题反馈**: https://github.com/yourusername/ai_quick/issues
+- **项目主页**: https://github.com/cn-vhql/Futures_ML
+- **问题反馈**: https://github.com/cn-vhql/Futures_ML/issues
 - **邮箱**: yl_zhangqiang@foxmail.com
 
 ## 🙏 致谢

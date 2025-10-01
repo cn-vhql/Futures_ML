@@ -13,7 +13,8 @@ from data_processor import calculate_technical_indicators, create_features_targe
 
 
 def predict_future_trend(model: Any, df: pd.DataFrame, historical_days: int = 7,
-                        prediction_days: int = 3, task_type: str = 'regression') -> Dict[str, Any]:
+                        prediction_days: int = 3, task_type: str = 'regression',
+                        selected_features: List[str] = None) -> Dict[str, Any]:
     """
     使用训练好的模型预测未来趋势
 
@@ -23,6 +24,7 @@ def predict_future_trend(model: Any, df: pd.DataFrame, historical_days: int = 7,
         historical_days: 用于预测的历史数据天数
         prediction_days: 预测未来天数
         task_type: 任务类型 ('regression' 或 'classification')
+        selected_features: 选择的特征列表，需要与训练时保持一致
 
     Returns:
         包含预测结果的字典
@@ -35,30 +37,31 @@ def predict_future_trend(model: Any, df: pd.DataFrame, historical_days: int = 7,
             st.error(f"数据不足，需要至少 {historical_days + prediction_days} 天数据")
             return {}
 
-        # 获取最近的历史数据用于预测
-        recent_data = df_processed.tail(historical_days)
+        # 使用与训练时相同的特征工程过程
+        try:
+            from feature_library import feature_library
+            if selected_features is None:
+                selected_features = feature_library.get_training_features_list()
+        except ImportError:
+            st.warning("无法导入特征库，将使用所有可用特征")
+            selected_features = None
 
-        # 特征列（需要与训练时保持一致）
-        feature_columns = [
-            'open', 'high', 'low', 'close', 'volume',
-            'MA5', 'MA10', 'MA20', 'RSI', 'MACD', 'Signal', 'Histogram',
-            'BB_upper', 'BB_middle', 'BB_lower',
-            'price_change', 'price_change_3d', 'price_change_5d'
-        ]
+        # 使用与训练相同的特征选择逻辑
+        X, _ = create_features_targets(
+            df_processed,
+            historical_days=historical_days,
+            prediction_days=prediction_days,
+            task_type=task_type,
+            selected_features=selected_features
+        )
 
-        # 添加成交量相关特征
-        volume_features = ['volume_MA5', 'volume_MA10', 'volume_ratio', 'price_position', 'volatility']
-        for feature in volume_features:
-            if feature in df_processed.columns:
-                feature_columns.append(feature)
-
-        # 确保所有特征列都存在
-        available_features = [col for col in feature_columns if col in df_processed.columns]
-
-        # 检查是否有足够的历史数据
-        if len(recent_data) < historical_days:
-            st.error(f"历史数据不足，只有 {len(recent_data)} 天，需要 {historical_days} 天")
+        if len(X) == 0:
+            st.error("特征工程失败，无法进行预测")
             return {}
+
+        # 获取实际使用的特征列
+        available_features = X.columns.tolist()
+        st.info(f"预测使用 {len(available_features)} 个特征")
 
         # 创建预测特征
         prediction_features = []
@@ -70,15 +73,26 @@ def predict_future_trend(model: Any, df: pd.DataFrame, historical_days: int = 7,
         base_date = temp_df.index[-1]  # 获取基准日期
 
         for day in range(prediction_days):
-            # 获取最新的历史数据
-            latest_data = temp_df.tail(historical_days)[available_features]
+            # 使用与训练相同的特征工程过程创建预测特征
+            X_pred, _ = create_features_targets(
+                temp_df,
+                historical_days=historical_days,
+                prediction_days=prediction_days,
+                task_type=task_type,
+                selected_features=selected_features
+            )
 
-            # 展平为一维特征向量
-            feature_vector = latest_data.values.flatten()
+            if len(X_pred) == 0:
+                st.error("预测特征工程失败")
+                return {}
+
+            # 获取最新的特征向量（使用最后一行）
+            feature_vector = X_pred.iloc[-1].values
 
             # 确保特征向量长度与训练时一致
-            if len(feature_vector) != len(available_features) * historical_days:
-                st.error(f"特征维度不匹配: 期望 {len(available_features) * historical_days}, 实际 {len(feature_vector)}")
+            expected_features = len(available_features)
+            if len(feature_vector) != expected_features:
+                st.error(f"特征维度不匹配: 期望 {expected_features}, 实际 {len(feature_vector)}")
                 return {}
 
             # 预测

@@ -151,7 +151,7 @@ def regression_prediction(X: pd.DataFrame, y: pd.Series, train_size: float = 0.7
         best_model_name = None
         st.error("所有回归模型训练失败")
 
-    return results, best_model_name, X_test, y_test
+    return results, best_model, X_test, y_test
 
 
 def classification_prediction(X: pd.DataFrame, y: pd.Series, train_size: float = 0.7) -> Tuple[Dict[str, Dict], Any, pd.DataFrame, pd.Series]:
@@ -209,7 +209,7 @@ def classification_prediction(X: pd.DataFrame, y: pd.Series, train_size: float =
         best_model_name = None
         st.error("所有分类模型训练失败")
 
-    return results, best_model_name, X_test, y_test
+    return results, best_model, X_test, y_test
 
 
 def train_complete_workflow(df: pd.DataFrame, historical_days: int = 7, prediction_days: int = 3,
@@ -247,9 +247,16 @@ def train_complete_workflow(df: pd.DataFrame, historical_days: int = 7, predicti
 
     # 训练模型
     if task_type == 'regression':
-        results, best_model_name, X_test, y_test = regression_prediction(X, y, train_size)
+        results, best_model, X_test, y_test = regression_prediction(X, y, train_size)
     else:
-        results, best_model_name, X_test, y_test = classification_prediction(X, y, train_size)
+        results, best_model, X_test, y_test = classification_prediction(X, y, train_size)
+
+    # 从结果中获取最佳模型名称
+    best_model_name = None
+    valid_results = {k: v for k, v in results.items() if v is not None}
+    if valid_results:
+        evaluator = ModelEvaluator()
+        best_model_name, _ = evaluator.get_best_model(valid_results, task_type)
 
     return {
         'df_processed': df_processed,
@@ -258,7 +265,8 @@ def train_complete_workflow(df: pd.DataFrame, historical_days: int = 7, predicti
         'X_test': X_test,
         'y_test': y_test,
         'results': results,
-        'best_model': best_model_name,
+        'best_model': best_model,
+        'best_model_name': best_model_name,
         'task_type': task_type,
         'historical_days': historical_days,
         'prediction_days': prediction_days
